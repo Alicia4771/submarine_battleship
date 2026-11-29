@@ -1,11 +1,26 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 [DisallowMultipleComponent]
 public class ColorMemoryGameManager : MonoBehaviour
 {
+    // ============================================================
+    // Session Phase
+    // ============================================================
+
+    public enum SessionPhase
+    {
+        Practice = 0,
+        WaitingToStart = 1,
+        Countdown = 2,
+        MainGame = 3
+    }
+
+
     // ============================================================
     // Constants
     // ============================================================
@@ -61,14 +76,101 @@ public class ColorMemoryGameManager : MonoBehaviour
 
     [Header("Game Time")]
 
-    [SerializeField]
+    [SerializeField, Tooltip(
+        "本番ゲームの制限時間（秒）。標準は120秒（2分間）")]
     private float timeLimit =
-        60.0f;
+        120.0f;
 
 
     [SerializeField]
     private string resultSceneName =
         "ResultScene";
+
+
+    // ============================================================
+    // Practice & Start Countdown
+    // ============================================================
+
+    [Header("Practice & Start Countdown")]
+
+    [SerializeField, Tooltip(
+        "ONなら、本番前に1分半（90秒）の実戦練習フェーズを行う")]
+    private bool enablePracticePhase =
+        true;
+
+
+    [SerializeField, Min(0.0f), Tooltip(
+        "実戦練習フェーズの制限時間（秒）。標準は90秒（1分半）")]
+    private float practiceTimeLimit =
+        90.0f;
+
+
+    [SerializeField, Tooltip(
+        "ONなら、黒ボタン押下後に3,2,1カウントダウンしてから本番を開始する")]
+    private bool enableStartCountdown =
+        true;
+
+
+    [SerializeField, Min(1), Tooltip(
+        "本番開始前のカウントダウン秒数")]
+    private int countdownSeconds =
+        3;
+
+
+    [SerializeField, Min(0.0f), Tooltip(
+        "START! 表示を残す秒数")]
+    private float startBannerDuration =
+        0.7f;
+
+
+    [SerializeField, Tooltip(
+        "本番開始待機中に画面中央へ表示するメッセージ")]
+    private string readyToStartMessage =
+        "黒いボタンを押して\nスタート！";
+
+
+    [SerializeField, Tooltip(
+        "カウントダウン終了時に画面中央へ表示する文字")]
+    private string countdownStartMessage =
+        "START!";
+
+
+    [SerializeField, Tooltip(
+        "本番開始待機中にEnterキーでもスタートできるようにする")]
+    private bool allowEnterKeyToStart =
+        true;
+
+
+    [SerializeField, Tooltip(
+        "画面中央のスタート案内・カウントダウン表示用TMP_Text。" +
+        "未設定の場合は実行時にCanvas中央へ自動生成する")]
+    private TMP_Text centerBannerText;
+
+
+    // ============================================================
+    // Button5 Skip (Practice)
+    // ============================================================
+
+    [Header("Button5 Long Press Skip (Practice)")]
+
+    [SerializeField, Tooltip(
+        "ONなら、1分半の実戦練習中に緑ボタン（Button5）を長押しすることで" +
+        "本番スタート待機（黒ボタン→3,2,1前）へ移動できる")]
+    private bool enableButton5LongPressSkipInPractice =
+        true;
+
+
+    [SerializeField, Min(0.1f), Tooltip(
+        "緑ボタン（Button5）の長押し判定秒数（約3秒）")]
+    private float button5LongPressDuration =
+        3.0f;
+
+
+    [SerializeField, Tooltip(
+        "練習開始時にButton5が押しっぱなしだった場合、" +
+        "一度離された後の押下だけを受け付ける")]
+    private bool requireButton5ReleaseBeforeSkip =
+        true;
 
 
     private float timeCount =
@@ -146,6 +248,10 @@ public class ColorMemoryGameManager : MonoBehaviour
     // Internal
     // ============================================================
 
+    private SessionPhase currentPhase =
+        SessionPhase.MainGame;
+
+
     private int enemyShipCount =
         0;
 
@@ -182,13 +288,76 @@ public class ColorMemoryGameManager : MonoBehaviour
     private Coroutine initialSpawnCoroutine;
 
 
+    private Coroutine roundResetCoroutine;
+
+
+    private Coroutine countdownCoroutine;
+
+
+    private Coroutine startBannerHideCoroutine;
+
+
+    private PeriscopeController periscopeController;
+
+
+    private ExposureRiskManager exposureRiskManager;
+
+
+    private ScoreManager scoreManager;
+
+
+    private MenuPanelManager menuPanelManager;
+
+
+    private ColorMemoryResultUIController
+        colorMemoryResultUIController;
+
+
+    private bool waitingStartButton1Released =
+        false;
+
+
+    private int previousWaitingStartButton1 =
+        0;
+
+
+    private bool button5ReleasedInPractice =
+        false;
+
+
+    private int previousRawButton5 =
+        0;
+
+
+    private bool isButton5Held =
+        false;
+
+
+    private float button5HoldTime =
+        0.0f;
+
+
+    private bool button5LongPressTriggered =
+        false;
+
+
     // ============================================================
     // Start
     // ============================================================
 
     private void Start()
     {
+        Time.timeScale =
+            1.0f;
+
+
         ResolveReferences();
+
+
+        EnsureCenterBannerText();
+
+
+        HideCenterBanner();
 
 
         DataManager.Initialize();
@@ -210,13 +379,64 @@ public class ColorMemoryGameManager : MonoBehaviour
         SubscribeMissionEvents();
 
 
-        if (spawnFirstEnemyOnStart)
-        {
-            initialSpawnCoroutine =
-                StartCoroutine(
-                    SpawnFirstEnemyRoutine()
+        bool hasEntryMode =
+            ColorMemorySessionFlow
+                .TryConsumeNextEntryMode(
+                    out ColorMemorySessionFlow
+                        .MainColorEntryMode entryMode
                 );
+
+
+        if (
+            hasEntryMode &&
+            entryMode ==
+                ColorMemorySessionFlow
+                    .MainColorEntryMode
+                    .ReadyToStartMain
+        )
+        {
+            if (ambientContactSpawner != null)
+            {
+                ambientContactSpawner
+                    .CancelAutoSpawnOnStart();
+            }
+
+
+            EnterWaitingToStartPhase();
+
+            return;
         }
+
+
+        if (
+            enablePracticePhase &&
+            practiceTimeLimit > MinimumValue
+        )
+        {
+            EnterPracticePhase();
+
+            return;
+        }
+
+
+        if (enableStartCountdown)
+        {
+            if (ambientContactSpawner != null)
+            {
+                ambientContactSpawner
+                    .CancelAutoSpawnOnStart();
+            }
+
+
+            EnterWaitingToStartPhase();
+
+            return;
+        }
+
+
+        EnterMainGamePhase(
+            false
+        );
     }
 
 
@@ -226,9 +446,48 @@ public class ColorMemoryGameManager : MonoBehaviour
 
     private void Update()
     {
-        UpdateSensorData();
+        switch (currentPhase)
+        {
+            case SessionPhase.Practice:
 
-        UpdateGameTime();
+                if (CheckButton5LongPressInPractice())
+                {
+                    return;
+                }
+
+
+                UpdateSensorData();
+
+                UpdateGameTime();
+
+                break;
+
+
+            case SessionPhase.WaitingToStart:
+
+                ClearGameplayInputsInDataManager();
+
+                CheckWaitingToStartInput();
+
+                break;
+
+
+            case SessionPhase.Countdown:
+
+                ClearGameplayInputsInDataManager();
+
+                break;
+
+
+            case SessionPhase.MainGame:
+            default:
+
+                UpdateSensorData();
+
+                UpdateGameTime();
+
+                break;
+        }
     }
 
 
@@ -279,6 +538,1111 @@ public class ColorMemoryGameManager : MonoBehaviour
                     AmbientContactSpawner
                 >();
         }
+
+
+        if (periscopeController == null)
+        {
+            periscopeController =
+                FindFirstObjectByType<
+                    PeriscopeController
+                >();
+        }
+
+
+        if (exposureRiskManager == null)
+        {
+            exposureRiskManager =
+                FindFirstObjectByType<
+                    ExposureRiskManager
+                >();
+        }
+
+
+        if (scoreManager == null)
+        {
+            scoreManager =
+                FindFirstObjectByType<
+                    ScoreManager
+                >();
+        }
+
+
+        if (menuPanelManager == null)
+        {
+            menuPanelManager =
+                FindFirstObjectByType<
+                    MenuPanelManager
+                >();
+        }
+
+
+        if (colorMemoryResultUIController == null)
+        {
+            colorMemoryResultUIController =
+                FindFirstObjectByType<
+                    ColorMemoryResultUIController
+                >();
+        }
+    }
+
+
+    // ============================================================
+    // Session Phases
+    // ============================================================
+
+    private void EnterPracticePhase()
+    {
+        currentPhase =
+            SessionPhase.Practice;
+
+
+        timeCount =
+            MinimumValue;
+
+        timeLimitReached =
+            false;
+
+        waitingForMissionEvaluationAfterTimeLimit =
+            false;
+
+        waitingForRoundReset =
+            false;
+
+        roundResetInProgress =
+            false;
+
+
+        HideCenterBanner();
+
+
+        InitializeButton5PracticeSkip();
+
+
+        if (periscopeController != null)
+        {
+            periscopeController.enabled =
+                true;
+        }
+
+
+        if (menuPanelManager != null)
+        {
+            menuPanelManager.enabled =
+                true;
+        }
+
+
+        if (exposureRiskManager != null)
+        {
+            exposureRiskManager.ResetRisk();
+
+            exposureRiskManager
+                .SetRiskSystemEnabled(
+                    true
+                );
+        }
+
+
+        if (scoreManager != null)
+        {
+            scoreManager
+                .ResetTimeScoreAccumulator();
+
+            scoreManager
+                .SetTimeScoreEnabled(
+                    true
+                );
+        }
+
+
+        if (spawnFirstEnemyOnStart)
+        {
+            initialSpawnCoroutine =
+                StartCoroutine(
+                    SpawnFirstEnemyRoutine()
+                );
+        }
+
+
+        if (debugLog)
+        {
+            Debug.Log(
+                "1分半の実戦練習フェーズを開始しました（" +
+                practiceTimeLimit +
+                "秒）。"
+            );
+        }
+    }
+
+
+    private void EnterWaitingToStartPhase()
+    {
+        StopActivePhaseCoroutines();
+
+
+        currentPhase =
+            SessionPhase.WaitingToStart;
+
+
+        timeCount =
+            MinimumValue;
+
+        timeLimitReached =
+            false;
+
+        waitingForMissionEvaluationAfterTimeLimit =
+            false;
+
+        waitingForRoundReset =
+            false;
+
+        roundResetInProgress =
+            false;
+
+
+        if (colorMemoryMissionManager != null)
+        {
+            colorMemoryMissionManager
+                .CancelCurrentMission();
+        }
+
+
+        if (colorMemoryResultUIController != null)
+        {
+            colorMemoryResultUIController
+                .HideImmediately();
+        }
+
+
+        ClearEnemies();
+
+
+        if (ambientContactSpawner != null)
+        {
+            ambientContactSpawner
+                .ClearSpawnedContacts();
+        }
+
+
+        if (menuPanelManager != null)
+        {
+            menuPanelManager.CloseSonarPanel();
+
+            menuPanelManager.enabled =
+                false;
+        }
+
+
+        if (exposureRiskManager != null)
+        {
+            exposureRiskManager
+                .SetRiskSystemEnabled(
+                    false
+                );
+
+            exposureRiskManager.ResetRisk();
+        }
+
+
+        if (scoreManager != null)
+        {
+            scoreManager
+                .SetTimeScoreEnabled(
+                    false
+                );
+
+            scoreManager
+                .ResetTimeScoreAccumulator();
+        }
+
+
+        DataManager.Initialize();
+
+
+        if (periscopeController != null)
+        {
+            periscopeController.SetLocalHeight(
+                periscopeController
+                    .GetInitialLocalY()
+            );
+
+            periscopeController
+                .ResetYawToInitial();
+
+            periscopeController.enabled =
+                false;
+        }
+
+
+        ClearGameplayInputsInDataManager();
+
+
+        int rawButton1 =
+            ReadRawButton1();
+
+        previousWaitingStartButton1 =
+            rawButton1;
+
+        waitingStartButton1Released =
+            rawButton1 == 0;
+
+
+        ShowCenterBanner(
+            readyToStartMessage,
+            78.0f,
+            Color.white
+        );
+
+
+        if (debugLog)
+        {
+            Debug.Log(
+                "本番スタート待機状態に入りました。黒いボタンで3,2,1カウントダウンを開始します。"
+            );
+        }
+    }
+
+
+    private void EnterCountdownPhase()
+    {
+        StopActivePhaseCoroutines();
+
+
+        currentPhase =
+            SessionPhase.Countdown;
+
+
+        ClearGameplayInputsInDataManager();
+
+
+        countdownCoroutine =
+            StartCoroutine(
+                StartCountdownRoutine()
+            );
+    }
+
+
+    private IEnumerator StartCountdownRoutine()
+    {
+        int seconds =
+            Mathf.Max(
+                1,
+                countdownSeconds
+            );
+
+
+        for (
+            int remaining = seconds;
+            remaining >= 1;
+            remaining--
+        )
+        {
+            ShowCenterBanner(
+                remaining.ToString(),
+                180.0f,
+                Color.white
+            );
+
+
+            yield return
+                new WaitForSecondsRealtime(
+                    1.0f
+                );
+        }
+
+
+        countdownCoroutine =
+            null;
+
+
+        EnterMainGamePhase(
+            true
+        );
+
+
+        if (
+            !string.IsNullOrEmpty(
+                countdownStartMessage
+            ) &&
+            startBannerDuration >
+            MinimumValue
+        )
+        {
+            ShowCenterBanner(
+                countdownStartMessage,
+                140.0f,
+                Color.yellow
+            );
+
+
+            startBannerHideCoroutine =
+                StartCoroutine(
+                    HideStartBannerAfterDelay()
+                );
+        }
+        else
+        {
+            HideCenterBanner();
+        }
+    }
+
+
+    private IEnumerator HideStartBannerAfterDelay()
+    {
+        yield return
+            new WaitForSecondsRealtime(
+                startBannerDuration
+            );
+
+
+        startBannerHideCoroutine =
+            null;
+
+
+        if (currentPhase == SessionPhase.MainGame)
+        {
+            HideCenterBanner();
+        }
+    }
+
+
+    private void EnterMainGamePhase(
+        bool spawnAmbientContactsNow
+    )
+    {
+        StopActivePhaseCoroutines();
+
+
+        currentPhase =
+            SessionPhase.MainGame;
+
+
+        Time.timeScale =
+            1.0f;
+
+
+        DataManager.Initialize();
+
+
+        enemyShipCount =
+            0;
+
+        timeCount =
+            MinimumValue;
+
+        timeLimitReached =
+            false;
+
+        waitingForMissionEvaluationAfterTimeLimit =
+            false;
+
+        waitingForRoundReset =
+            false;
+
+        roundResetInProgress =
+            false;
+
+
+        UpdateSensorData();
+
+
+        if (periscopeController != null)
+        {
+            periscopeController.enabled =
+                true;
+
+            periscopeController.RecenterYaw();
+        }
+
+
+        if (menuPanelManager != null)
+        {
+            menuPanelManager.CloseSonarPanel();
+
+            menuPanelManager.enabled =
+                true;
+        }
+
+
+        if (exposureRiskManager != null)
+        {
+            exposureRiskManager.ResetRisk();
+
+            exposureRiskManager
+                .SetRiskSystemEnabled(
+                    true
+                );
+        }
+
+
+        if (scoreManager != null)
+        {
+            scoreManager
+                .ResetTimeScoreAccumulator();
+
+            scoreManager
+                .SetTimeScoreEnabled(
+                    true
+                );
+        }
+
+
+        if (
+            spawnAmbientContactsNow &&
+            ambientContactSpawner != null
+        )
+        {
+            ambientContactSpawner
+                .ClearSpawnedContacts();
+
+            ambientContactSpawner
+                .SpawnInitialContacts();
+        }
+
+
+        if (spawnFirstEnemyOnStart)
+        {
+            initialSpawnCoroutine =
+                StartCoroutine(
+                    SpawnFirstEnemyRoutine()
+                );
+        }
+
+
+        if (debugLog)
+        {
+            Debug.Log(
+                "色記憶ゲーム本番を開始しました（" +
+                timeLimit +
+                "秒）。"
+            );
+        }
+    }
+
+
+    private void StopActivePhaseCoroutines()
+    {
+        if (initialSpawnCoroutine != null)
+        {
+            StopCoroutine(
+                initialSpawnCoroutine
+            );
+
+            initialSpawnCoroutine =
+                null;
+        }
+
+
+        if (roundResetCoroutine != null)
+        {
+            StopCoroutine(
+                roundResetCoroutine
+            );
+
+            roundResetCoroutine =
+                null;
+        }
+
+
+        if (countdownCoroutine != null)
+        {
+            StopCoroutine(
+                countdownCoroutine
+            );
+
+            countdownCoroutine =
+                null;
+        }
+
+
+        if (startBannerHideCoroutine != null)
+        {
+            StopCoroutine(
+                startBannerHideCoroutine
+            );
+
+            startBannerHideCoroutine =
+                null;
+        }
+    }
+
+
+    // ============================================================
+    // Waiting To Start Input
+    // ============================================================
+
+    private void CheckWaitingToStartInput()
+    {
+        int currentButton1 =
+            ReadRawButton1();
+
+
+        bool button1Pressed =
+            false;
+
+
+        if (!waitingStartButton1Released)
+        {
+            if (currentButton1 == 0)
+            {
+                waitingStartButton1Released =
+                    true;
+            }
+        }
+        else if (
+            currentButton1 == 1 &&
+            previousWaitingStartButton1 != 1
+        )
+        {
+            button1Pressed =
+                true;
+        }
+
+
+        previousWaitingStartButton1 =
+            currentButton1;
+
+
+        bool enterPressed =
+            allowEnterKeyToStart &&
+            Keyboard.current != null &&
+            (
+                Keyboard.current
+                    .enterKey
+                    .wasPressedThisFrame
+                ||
+                Keyboard.current
+                    .numpadEnterKey
+                    .wasPressedThisFrame
+            );
+
+
+        if (!button1Pressed && !enterPressed)
+        {
+            return;
+        }
+
+
+        if (
+            enableStartCountdown &&
+            countdownSeconds > 0
+        )
+        {
+            EnterCountdownPhase();
+        }
+        else
+        {
+            HideCenterBanner();
+
+            EnterMainGamePhase(
+                true
+            );
+        }
+    }
+
+
+    // ============================================================
+    // Button5 Long Press Skip During Practice
+    // ============================================================
+
+    private void InitializeButton5PracticeSkip()
+    {
+        int rawButton5 =
+            ReadRawButton5();
+
+
+        previousRawButton5 =
+            rawButton5;
+
+        isButton5Held =
+            false;
+
+        button5HoldTime =
+            0.0f;
+
+        button5LongPressTriggered =
+            false;
+
+
+        if (requireButton5ReleaseBeforeSkip)
+        {
+            button5ReleasedInPractice =
+                rawButton5 == 0;
+        }
+        else
+        {
+            button5ReleasedInPractice =
+                true;
+        }
+    }
+
+
+    private bool CheckButton5LongPressInPractice()
+    {
+        if (
+            !enableButton5LongPressSkipInPractice ||
+            sensor == null
+        )
+        {
+            return false;
+        }
+
+
+        int currentButton5 =
+            ReadRawButton5();
+
+
+        if (!button5ReleasedInPractice)
+        {
+            previousRawButton5 =
+                currentButton5;
+
+
+            if (currentButton5 == 0)
+            {
+                button5ReleasedInPractice =
+                    true;
+            }
+
+
+            return false;
+        }
+
+
+        bool pressedThisFrame =
+            currentButton5 == 1 &&
+            previousRawButton5 != 1;
+
+
+        bool releasedThisFrame =
+            currentButton5 == 0 &&
+            previousRawButton5 == 1;
+
+
+        previousRawButton5 =
+            currentButton5;
+
+
+        if (pressedThisFrame)
+        {
+            isButton5Held =
+                true;
+
+            button5HoldTime =
+                0.0f;
+
+            button5LongPressTriggered =
+                false;
+        }
+
+
+        if (currentButton5 == 1 && isButton5Held)
+        {
+            button5HoldTime +=
+                Time.unscaledDeltaTime;
+
+
+            if (
+                !button5LongPressTriggered &&
+                button5HoldTime >=
+                button5LongPressDuration
+            )
+            {
+                button5LongPressTriggered =
+                    true;
+
+
+                if (debugLog)
+                {
+                    Debug.Log(
+                        "練習中にButton5（緑）の長押しを検出したため、本番スタート待機へ移動します。"
+                    );
+                }
+
+
+                EnterWaitingToStartPhase();
+
+                return true;
+            }
+        }
+
+
+        if (releasedThisFrame && isButton5Held)
+        {
+            // 実戦練習中の短押しは無効
+            isButton5Held =
+                false;
+
+            button5HoldTime =
+                0.0f;
+
+            button5LongPressTriggered =
+                false;
+        }
+
+
+        return false;
+    }
+
+
+    private int ReadRawButton1()
+    {
+        if (sensor == null)
+        {
+            return 0;
+        }
+
+
+        sensor.GetSensorData(
+            out _,
+            out _,
+            out int button1,
+            out _,
+            out _,
+            out _,
+            out _,
+            out _
+        );
+
+        return button1;
+    }
+
+
+    private int ReadRawButton5()
+    {
+        if (sensor == null)
+        {
+            return 0;
+        }
+
+
+        sensor.GetSensorData(
+            out _,
+            out _,
+            out _,
+            out _,
+            out _,
+            out _,
+            out int button5,
+            out _
+        );
+
+        return button5;
+    }
+
+
+    private void ClearGameplayInputsInDataManager()
+    {
+        DataManager.SetSensorButton1(0);
+        DataManager.SetSensorButton2(0);
+        DataManager.SetSensorButton3(0);
+        DataManager.SetSensorButton4(0);
+        DataManager.SetSensorButton5(0);
+        DataManager.SetSensorButton6(0);
+    }
+
+
+    // ============================================================
+    // Center Banner UI
+    // ============================================================
+
+    private TMP_FontAsset FindPreferredJapaneseFontAsset()
+    {
+        TMP_Text[] allTexts =
+            FindObjectsByType<TMP_Text>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None
+            );
+
+
+        for (
+            int index = 0;
+            index < allTexts.Length;
+            index++
+        )
+        {
+            TMP_Text candidate =
+                allTexts[index];
+
+
+            if (
+                candidate != null &&
+                candidate.font != null &&
+                candidate.font.name.Contains(
+                    "NotoSansJP"
+                )
+            )
+            {
+                return candidate.font;
+            }
+        }
+
+
+        GameTimerUIController timerUI =
+            FindFirstObjectByType<
+                GameTimerUIController
+            >();
+
+
+        if (timerUI != null)
+        {
+            TMP_Text timerTmp =
+                timerUI
+                    .GetComponentInChildren<
+                        TMP_Text
+                    >(
+                        true
+                    );
+
+
+            if (
+                timerTmp != null &&
+                timerTmp.font != null
+            )
+            {
+                return timerTmp.font;
+            }
+        }
+
+
+        for (
+            int index = 0;
+            index < allTexts.Length;
+            index++
+        )
+        {
+            if (
+                allTexts[index] != null &&
+                allTexts[index].font != null
+            )
+            {
+                return allTexts[index].font;
+            }
+        }
+
+
+        return null;
+    }
+
+
+    private void EnsureCenterBannerText()
+    {
+        if (centerBannerText != null)
+        {
+            return;
+        }
+
+
+        Canvas canvas =
+            FindFirstObjectByType<Canvas>();
+
+
+        if (canvas == null)
+        {
+            return;
+        }
+
+
+        TMP_FontAsset sharedFont =
+            FindPreferredJapaneseFontAsset();
+
+
+        GameObject bannerObject =
+            new GameObject(
+                "StartCountdownBannerText",
+                typeof(RectTransform)
+            );
+
+
+        bannerObject.transform.SetParent(
+            canvas.transform,
+            false
+        );
+
+        bannerObject.transform.SetAsLastSibling();
+
+
+        RectTransform rectTransform =
+            bannerObject
+                .GetComponent<RectTransform>();
+
+        rectTransform.anchorMin =
+            new Vector2(0.5f, 0.5f);
+
+        rectTransform.anchorMax =
+            new Vector2(0.5f, 0.5f);
+
+        rectTransform.pivot =
+            new Vector2(0.5f, 0.5f);
+
+        rectTransform.anchoredPosition =
+            new Vector2(0.0f, 20.0f);
+
+        rectTransform.sizeDelta =
+            new Vector2(1400.0f, 380.0f);
+
+
+        TextMeshProUGUI tmp =
+            bannerObject
+                .AddComponent<TextMeshProUGUI>();
+
+
+        if (sharedFont != null)
+        {
+            tmp.font =
+                sharedFont;
+        }
+
+
+        tmp.alignment =
+            TextAlignmentOptions.Center;
+
+        tmp.fontStyle =
+            FontStyles.Bold;
+
+        tmp.fontSize =
+            78.0f;
+
+        tmp.color =
+            Color.white;
+
+        tmp.raycastTarget =
+            false;
+
+        tmp.extraPadding =
+            true;
+
+        tmp.textWrappingMode =
+            TextWrappingModes.Normal;
+
+
+        Material bannerMaterial =
+            tmp.fontMaterial;
+
+        if (bannerMaterial != null)
+        {
+            if (
+                bannerMaterial.HasProperty(
+                    ShaderUtilities.ID_OutlineWidth
+                )
+            )
+            {
+                bannerMaterial.EnableKeyword(
+                    "OUTLINE_ON"
+                );
+
+                bannerMaterial.SetFloat(
+                    ShaderUtilities.ID_OutlineWidth,
+                    0.06f
+                );
+
+                bannerMaterial.SetColor(
+                    ShaderUtilities.ID_OutlineColor,
+                    new Color(0.0f, 0.0f, 0.0f, 0.85f)
+                );
+
+                if (
+                    bannerMaterial.HasProperty(
+                        ShaderUtilities.ID_OutlineSoftness
+                    )
+                )
+                {
+                    bannerMaterial.SetFloat(
+                        ShaderUtilities.ID_OutlineSoftness,
+                        0.02f
+                    );
+                }
+            }
+
+
+            if (
+                bannerMaterial.HasProperty(
+                    ShaderUtilities.ID_UnderlayColor
+                )
+            )
+            {
+                bannerMaterial.EnableKeyword(
+                    "UNDERLAY_ON"
+                );
+
+                bannerMaterial.SetColor(
+                    ShaderUtilities.ID_UnderlayColor,
+                    new Color(0.0f, 0.0f, 0.0f, 0.45f)
+                );
+
+                bannerMaterial.SetFloat(
+                    ShaderUtilities.ID_UnderlayOffsetX,
+                    0.0f
+                );
+
+                bannerMaterial.SetFloat(
+                    ShaderUtilities.ID_UnderlayOffsetY,
+                    -0.35f
+                );
+
+                bannerMaterial.SetFloat(
+                    ShaderUtilities.ID_UnderlayDilate,
+                    0.05f
+                );
+
+                bannerMaterial.SetFloat(
+                    ShaderUtilities.ID_UnderlaySoftness,
+                    0.45f
+                );
+            }
+        }
+
+
+        centerBannerText =
+            tmp;
+    }
+
+
+    private void ShowCenterBanner(
+        string message,
+        float fontSize,
+        Color color
+    )
+    {
+        EnsureCenterBannerText();
+
+
+        if (centerBannerText == null)
+        {
+            return;
+        }
+
+
+        centerBannerText.text =
+            message;
+
+        centerBannerText.fontSize =
+            fontSize;
+
+        centerBannerText.color =
+            color;
+
+        centerBannerText
+            .gameObject
+            .SetActive(
+                true
+            );
+    }
+
+
+    private void HideCenterBanner()
+    {
+        if (centerBannerText == null)
+        {
+            return;
+        }
+
+
+        centerBannerText
+            .gameObject
+            .SetActive(
+                false
+            );
     }
 
 
@@ -338,11 +1702,21 @@ public class ColorMemoryGameManager : MonoBehaviour
         bool success
     )
     {
+        if (
+            currentPhase != SessionPhase.Practice &&
+            currentPhase != SessionPhase.MainGame
+        )
+        {
+            return;
+        }
+
+
         // ========================================================
-        // 制限時間後の最後の通信結果
+        // 制限時間後の最後の通信結果（本番のみ）
         // ========================================================
 
         if (
+            currentPhase == SessionPhase.MainGame &&
             timeLimitReached &&
             waitingForMissionEvaluationAfterTimeLimit
         )
@@ -388,6 +1762,15 @@ public class ColorMemoryGameManager : MonoBehaviour
     )
     {
         if (
+            currentPhase != SessionPhase.Practice &&
+            currentPhase != SessionPhase.MainGame
+        )
+        {
+            return;
+        }
+
+
+        if (
             state !=
             ColorMemoryMissionManager
                 .MissionState
@@ -407,9 +1790,10 @@ public class ColorMemoryGameManager : MonoBehaviour
         }
 
 
-        StartCoroutine(
-            ResetRoundRoutine()
-        );
+        roundResetCoroutine =
+            StartCoroutine(
+                ResetRoundRoutine()
+            );
     }
 
 
@@ -455,6 +1839,21 @@ public class ColorMemoryGameManager : MonoBehaviour
         }
 
 
+        if (
+            currentPhase != SessionPhase.Practice &&
+            currentPhase != SessionPhase.MainGame
+        )
+        {
+            roundResetInProgress =
+                false;
+
+            roundResetCoroutine =
+                null;
+
+            yield break;
+        }
+
+
         SpawnEnemy();
 
 
@@ -470,6 +1869,9 @@ public class ColorMemoryGameManager : MonoBehaviour
 
         roundResetInProgress =
             false;
+
+        roundResetCoroutine =
+            null;
     }
 
 
@@ -491,7 +1893,13 @@ public class ColorMemoryGameManager : MonoBehaviour
         }
 
 
-        SpawnEnemy();
+        if (
+            currentPhase == SessionPhase.Practice ||
+            currentPhase == SessionPhase.MainGame
+        )
+        {
+            SpawnEnemy();
+        }
 
 
         initialSpawnCoroutine =
@@ -759,8 +2167,12 @@ public class ColorMemoryGameManager : MonoBehaviour
 
     private void UpdateGameTime()
     {
+        float activeLimit =
+            GetActivePhaseTimeLimit();
+
+
         if (
-            timeLimit <=
+            activeLimit <=
             MinimumValue
         )
         {
@@ -786,7 +2198,7 @@ public class ColorMemoryGameManager : MonoBehaviour
 
         if (
             timeCount <
-            timeLimit
+            activeLimit
         )
         {
             return;
@@ -795,14 +2207,30 @@ public class ColorMemoryGameManager : MonoBehaviour
 
         // UIも00:00で止まるようにする
         timeCount =
-            timeLimit;
+            activeLimit;
+
+
+        if (currentPhase == SessionPhase.Practice)
+        {
+            if (debugLog)
+            {
+                Debug.Log(
+                    "1分半の実戦練習が終了しました。本番スタート待機へ移行します。"
+                );
+            }
+
+
+            EnterWaitingToStartPhase();
+
+            return;
+        }
 
 
         timeLimitReached =
             true;
 
 
-        // 90秒を超えた待機時間では
+        // 制限時間を超えた待機時間では
         // 時間スコアを増やさない。
         StopTimeScore();
 
@@ -832,6 +2260,18 @@ public class ColorMemoryGameManager : MonoBehaviour
 
 
         LoadResultScene();
+    }
+
+
+    private float GetActivePhaseTimeLimit()
+    {
+        if (currentPhase == SessionPhase.Practice)
+        {
+            return practiceTimeLimit;
+        }
+
+
+        return timeLimit;
     }
 
 
@@ -875,10 +2315,13 @@ public class ColorMemoryGameManager : MonoBehaviour
 
     private void StopTimeScore()
     {
-        ScoreManager scoreManager =
-            FindFirstObjectByType<
-                ScoreManager
-            >();
+        if (scoreManager == null)
+        {
+            scoreManager =
+                FindFirstObjectByType<
+                    ScoreManager
+                >();
+        }
 
 
         if (scoreManager == null)
@@ -916,14 +2359,19 @@ public class ColorMemoryGameManager : MonoBehaviour
     }
 
 
-
     // ============================================================
     // Game Time Public API
     // ============================================================
 
+    public SessionPhase GetCurrentPhase()
+    {
+        return currentPhase;
+    }
+
+
     public float GetTimeLimit()
     {
-        return timeLimit;
+        return GetActivePhaseTimeLimit();
     }
 
 
@@ -935,15 +2383,28 @@ public class ColorMemoryGameManager : MonoBehaviour
 
     public float GetRemainingTime()
     {
-        if (timeLimit <= MinimumValue)
+        float activeLimit =
+            GetActivePhaseTimeLimit();
+
+
+        if (activeLimit <= MinimumValue)
         {
             return 0.0f;
         }
 
 
+        if (
+            currentPhase == SessionPhase.WaitingToStart ||
+            currentPhase == SessionPhase.Countdown
+        )
+        {
+            return activeLimit;
+        }
+
+
         return Mathf.Max(
             MinimumValue,
-            timeLimit - timeCount
+            activeLimit - timeCount
         );
     }
 
@@ -951,7 +2412,7 @@ public class ColorMemoryGameManager : MonoBehaviour
     public bool GetIsUnlimitedTime()
     {
         return
-            timeLimit <=
+            GetActivePhaseTimeLimit() <=
             MinimumValue;
     }
 
@@ -980,6 +2441,34 @@ public class ColorMemoryGameManager : MonoBehaviour
             Mathf.Max(
                 MinimumValue,
                 timeLimit
+            );
+
+
+        practiceTimeLimit =
+            Mathf.Max(
+                MinimumValue,
+                practiceTimeLimit
+            );
+
+
+        countdownSeconds =
+            Mathf.Max(
+                1,
+                countdownSeconds
+            );
+
+
+        startBannerDuration =
+            Mathf.Max(
+                MinimumValue,
+                startBannerDuration
+            );
+
+
+        button5LongPressDuration =
+            Mathf.Max(
+                0.1f,
+                button5LongPressDuration
             );
 
 

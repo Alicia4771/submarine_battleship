@@ -73,6 +73,17 @@ public class ColorTutorialFlowController : MonoBehaviour
     private GameObject sonarPanel;
 
 
+    [SerializeField, Tooltip(
+        "左上のチュートリアル説明パネル。未設定の場合はStepText/InstructionTextの親を自動取得する")]
+    private GameObject instructionPanel;
+
+
+    [SerializeField, Tooltip(
+        "ONの場合、左上の日本語説明パネルを非表示にする")]
+    private bool hideInstructionPanel =
+        true;
+
+
     [SerializeField]
     private TMP_Text stepText;
 
@@ -502,7 +513,11 @@ public class ColorTutorialFlowController : MonoBehaviour
 
         if (autoLoadMainSceneAfterRiskDemo)
         {
-            ChangeToMainColorScene();
+            ChangeToMainColorScene(
+                ColorMemorySessionFlow
+                    .MainColorEntryMode
+                    .PracticeThenMain
+            );
 
             yield break;
         }
@@ -512,7 +527,10 @@ public class ColorTutorialFlowController : MonoBehaviour
     }
 
 
-    private void ChangeToMainColorScene()
+    private void ChangeToMainColorScene(
+        ColorMemorySessionFlow.MainColorEntryMode
+            entryMode
+    )
     {
         if (isChangingScene)
         {
@@ -550,6 +568,11 @@ public class ColorTutorialFlowController : MonoBehaviour
         }
 
 
+        ColorMemorySessionFlow.SetNextEntryMode(
+            entryMode
+        );
+
+
         SceneManager.LoadScene(
             mainColorSceneName
         );
@@ -557,20 +580,32 @@ public class ColorTutorialFlowController : MonoBehaviour
 
 
     // ============================================================
-    // Force Skip
+    // Force Skip / Step Back (Button5)
     // ============================================================
 
-    [Header("Force Skip")]
+    [Header("Force Skip / Step Back")]
 
     [SerializeField, Tooltip(
-        "ONなら、チュートリアル中のどのSTEPでも緑ボタン（Button5）で" +
-        "MainColorSceneへ強制遷移できる")]
+        "ONなら、緑ボタン（Button5）の長押しで" +
+        "MainColorSceneの本番スタート待機（黒ボタン→3,2,1前）へ直接遷移できる")]
     private bool enableButton5ForceSkip =
         true;
 
 
     [SerializeField, Tooltip(
-        "シーン開始時にButton5が押しっぱなしでも誤遷移しないよう、" +
+        "ONなら、緑ボタン（Button5）の短押しで1つ前のチュートリアルSTEPへ戻る")]
+    private bool enableButton5StepBack =
+        true;
+
+
+    [SerializeField, Min(0.1f), Tooltip(
+        "緑ボタン（Button5）を長押しと判定する秒数（約3秒）")]
+    private float button5LongPressDuration =
+        3.0f;
+
+
+    [SerializeField, Tooltip(
+        "シーン開始時にButton5が押しっぱなしでも誤作動しないよう、" +
         "一度離された後の押下だけを受け付ける")]
     private bool requireButton5ReleaseBeforeSkip =
         true;
@@ -681,6 +716,25 @@ public class ColorTutorialFlowController : MonoBehaviour
         0;
 
 
+    private bool isButton5Held =
+        false;
+
+
+    private float button5HoldTime =
+        0.0f;
+
+
+    private bool button5LongPressTriggered =
+        false;
+
+
+    private PeriscopeController periscopeController;
+
+
+    private ColorMemoryResultUIController
+        colorMemoryResultUIController;
+
+
     private bool isChangingScene =
         false;
 
@@ -738,6 +792,9 @@ public class ColorTutorialFlowController : MonoBehaviour
 
 
         PrepareRiskSystemForTutorial();
+
+
+        ApplyInstructionPanelVisibility();
 
 
         SetSonarPanel(
@@ -884,6 +941,18 @@ public class ColorTutorialFlowController : MonoBehaviour
             button5;
 
 
+        isButton5Held =
+            false;
+
+
+        button5HoldTime =
+            0.0f;
+
+
+        button5LongPressTriggered =
+            false;
+
+
         if (requireButton5ReleaseBeforeSkip)
         {
             button5ReleasedAfterSceneStart =
@@ -904,7 +973,7 @@ public class ColorTutorialFlowController : MonoBehaviour
     private bool CheckButton5ForceSkip()
     {
         if (
-            !enableButton5ForceSkip ||
+            (!enableButton5ForceSkip && !enableButton5StepBack) ||
             isChangingScene ||
             sensorRead == null
         )
@@ -922,7 +991,7 @@ public class ColorTutorialFlowController : MonoBehaviour
 
 
         // シーン開始時に押しっぱなしだった場合は、
-        // 一度離されるまで強制遷移を受け付けない。
+        // 一度離されるまで受け付けない。
         if (!button5ReleasedAfterSceneStart)
         {
             previousRawButton5 =
@@ -945,25 +1014,498 @@ public class ColorTutorialFlowController : MonoBehaviour
             previousRawButton5 != 1;
 
 
+        bool releasedThisFrame =
+            currentButton5 == 0 &&
+            previousRawButton5 == 1;
+
+
         previousRawButton5 =
             currentButton5;
 
 
-        if (!pressedThisFrame)
+        if (pressedThisFrame)
+        {
+            isButton5Held =
+                true;
+
+            button5HoldTime =
+                0.0f;
+
+            button5LongPressTriggered =
+                false;
+        }
+
+
+        if (currentButton5 == 1 && isButton5Held)
+        {
+            button5HoldTime +=
+                Time.unscaledDeltaTime;
+
+
+            if (
+                enableButton5ForceSkip &&
+                !button5LongPressTriggered &&
+                button5HoldTime >=
+                button5LongPressDuration
+            )
+            {
+                button5LongPressTriggered =
+                    true;
+
+
+                DebugMessage(
+                    "Button5（緑）の長押しを検出したため、本番スタート待機へ移動します。"
+                );
+
+
+                ChangeToMainColorScene(
+                    ColorMemorySessionFlow
+                        .MainColorEntryMode
+                        .ReadyToStartMain
+                );
+
+
+                return true;
+            }
+        }
+
+
+        if (releasedThisFrame && isButton5Held)
+        {
+            bool shouldStepBack =
+                !button5LongPressTriggered &&
+                enableButton5StepBack;
+
+
+            isButton5Held =
+                false;
+
+            button5HoldTime =
+                0.0f;
+
+            button5LongPressTriggered =
+                false;
+
+
+            if (shouldStepBack)
+            {
+                DebugMessage(
+                    "Button5（緑）の短押しを検出したため、1つ前のSTEPへ戻ります。"
+                );
+
+
+                GoBackOneTutorialStep();
+
+
+                return true;
+            }
+        }
+
+
+        return false;
+    }
+
+
+    private void GoBackOneTutorialStep()
+    {
+        TutorialState previousState =
+            currentState;
+
+
+        ResetTransientStateForStepChange();
+
+
+        switch (previousState)
+        {
+            case TutorialState.WaitForSonarOpen:
+            case TutorialState.WaitForSonarRelease:
+
+                SetPeriscopeToLoweredIfPossible();
+
+                BeginStep1Sonar();
+
+                break;
+
+
+            case TutorialState.WaitForPeriscopeRaised:
+
+                SetPeriscopeToLoweredIfPossible();
+
+                BeginStep1Sonar();
+
+                break;
+
+
+            case TutorialState.WaitForEnemyInView:
+
+                SetPeriscopeToLoweredIfPossible();
+
+                ResetPeriscopeYawIfPossible();
+
+                BeginStep2RaisePeriscope();
+
+                break;
+
+
+            case TutorialState.PlayingSignal:
+
+                SetPeriscopeToRaisedIfPossible();
+
+                ResetPeriscopeYawIfPossible();
+
+                BeginStep3FindEnemy();
+
+                break;
+
+
+            case TutorialState.WaitForPeriscopeLowered:
+            case TutorialState.WaitForInputReady:
+
+                SetPeriscopeToRaisedIfPossible();
+
+                BeginStep4MemorizeSignal();
+
+                break;
+
+
+            case TutorialState.WaitForMissionResult:
+
+                SetPeriscopeToRaisedIfPossible();
+
+                RestartStep5LowerPeriscope();
+
+                break;
+
+
+            case TutorialState.ShowingResetHint:
+
+                SetPeriscopeToLoweredIfPossible();
+
+                StartFlowCoroutine(
+                    RestartStep6InputRoutine()
+                );
+
+                break;
+
+
+            case TutorialState.WaitForDangerPeriscopeExposure:
+            case TutorialState.WaitForDangerDetection:
+            case TutorialState.ShowingDetectionResult:
+
+                SetPeriscopeToLoweredIfPossible();
+
+                StartFlowCoroutine(
+                    RestartResetHintRoutine()
+                );
+
+                break;
+
+
+            case TutorialState.Completed:
+
+                SetPeriscopeToLoweredIfPossible();
+
+                BeginRiskDemo();
+
+                break;
+
+
+            default:
+
+                SetPeriscopeToLoweredIfPossible();
+
+                BeginStep1Sonar();
+
+                break;
+        }
+    }
+
+
+    private void ResetTransientStateForStepChange()
+    {
+        if (flowCoroutine != null)
+        {
+            StopCoroutine(
+                flowCoroutine
+            );
+
+            flowCoroutine =
+                null;
+        }
+
+
+        if (tutorialSignalEmitter != null)
+        {
+            tutorialSignalEmitter
+                .StopSignal();
+        }
+
+
+        UnsubscribeSignalEmitter();
+
+
+        if (colorMemoryMissionManager != null)
+        {
+            colorMemoryMissionManager
+                .CancelCurrentMission();
+        }
+
+
+        if (colorMemoryResultUIController != null)
+        {
+            colorMemoryResultUIController
+                .HideImmediately();
+        }
+
+
+        if (videoController != null)
+        {
+            videoController
+                .HideVideo();
+        }
+
+
+        SetSonarPanel(
+            false
+        );
+
+
+        PrepareRiskSystemForTutorial();
+
+
+        DisableAllInputs();
+
+
+        enemyVisibleTime =
+            0.0f;
+
+
+        riskDemoDetectionHandled =
+            false;
+    }
+
+
+    private void SetPeriscopeToLoweredIfPossible()
+    {
+        if (periscopeController == null)
+        {
+            return;
+        }
+
+
+        periscopeController.enabled =
+            true;
+
+
+        periscopeController.SetLocalHeight(
+            periscopeController
+                .GetMinimumLocalY()
+        );
+    }
+
+
+    private void SetPeriscopeToRaisedIfPossible()
+    {
+        if (periscopeController == null)
+        {
+            return;
+        }
+
+
+        periscopeController.enabled =
+            true;
+
+
+        periscopeController.SetLocalHeight(
+            periscopeController
+                .GetMaximumLocalY()
+        );
+    }
+
+
+    private void ResetPeriscopeYawIfPossible()
+    {
+        if (periscopeController == null)
+        {
+            return;
+        }
+
+
+        periscopeController
+            .ResetYawToInitial();
+    }
+
+
+    private bool EnsureTutorialEnemyComponents()
+    {
+        if (!ResolveTutorialEnemy())
         {
             return false;
         }
 
 
-        DebugMessage(
-            "Button5（緑）を検出したため、チュートリアルをスキップします。"
+        if (tutorialEnemyMemoryComponent == null)
+        {
+            tutorialEnemyMemoryComponent =
+                tutorialEnemy
+                    .GetComponent<ColorMemoryEnemyShip>();
+        }
+
+
+        if (tutorialSignalEmitter == null)
+        {
+            tutorialSignalEmitter =
+                tutorialEnemy
+                    .GetComponent<
+                        ColorTutorialSignalEmitter
+                    >();
+        }
+
+
+        return
+            tutorialEnemyMemoryComponent != null &&
+            tutorialSignalEmitter != null;
+    }
+
+
+    private void RestartStep5LowerPeriscope()
+    {
+        if (!EnsureTutorialEnemyComponents())
+        {
+            BeginStep4MemorizeSignal();
+
+            return;
+        }
+
+
+        bool missionStarted =
+            colorMemoryMissionManager
+                .TryBeginMission(
+                    tutorialEnemyMemoryComponent,
+                    tutorialSignalEmitter
+                        .GetFixedSequence()
+                );
+
+
+        if (!missionStarted)
+        {
+            BeginStep4MemorizeSignal();
+
+            return;
+        }
+
+
+        tutorialSignalEmitter
+            .PlaySignal();
+
+
+        BeginStep5LowerPeriscope();
+    }
+
+
+    private IEnumerator RestartStep6InputRoutine()
+    {
+        if (!EnsureTutorialEnemyComponents())
+        {
+            flowCoroutine =
+                null;
+
+            BeginStep1Sonar();
+
+            yield break;
+        }
+
+
+        while (
+            colorMemoryMissionManager
+                .GetCurrentState()
+            !=
+            ColorMemoryMissionManager
+                .MissionState
+                .Searching
+        )
+        {
+            yield return null;
+        }
+
+
+        bool missionStarted =
+            colorMemoryMissionManager
+                .TryBeginMission(
+                    tutorialEnemyMemoryComponent,
+                    tutorialSignalEmitter
+                        .GetFixedSequence()
+                );
+
+
+        if (!missionStarted)
+        {
+            flowCoroutine =
+                null;
+
+            yield break;
+        }
+
+
+        colorMemoryMissionManager
+            .NotifyEnemySequenceFinished(
+                tutorialEnemyMemoryComponent
+            );
+
+
+        while (
+            colorMemoryMissionManager
+                .GetCurrentState()
+            !=
+            ColorMemoryMissionManager
+                .MissionState
+                .Inputting
+        )
+        {
+            yield return null;
+        }
+
+
+        flowCoroutine =
+            null;
+
+
+        BeginStep6Input(
+            false
+        );
+    }
+
+
+    private IEnumerator RestartResetHintRoutine()
+    {
+        currentState =
+            TutorialState.ShowingResetHint;
+
+
+        SetTutorialText(
+            "ヒント",
+            resetHintInstruction
         );
 
 
-        ChangeToMainColorScene();
+        videoController
+            .PlayResetSignalVideo();
 
 
-        return true;
+        if (resetHintDuration > 0.0f)
+        {
+            yield return
+                new WaitForSecondsRealtime(
+                    resetHintDuration
+                );
+        }
+
+
+        flowCoroutine =
+            null;
+
+
+        BeginRiskDemo();
     }
 
 
@@ -1128,6 +1670,51 @@ public class ColorTutorialFlowController : MonoBehaviour
             periscopeCamera =
                 Camera.main;
         }
+
+
+        if (periscopeController == null)
+        {
+            periscopeController =
+                FindFirstObjectByType<
+                    PeriscopeController
+                >();
+        }
+
+
+        if (colorMemoryResultUIController == null)
+        {
+            colorMemoryResultUIController =
+                FindFirstObjectByType<
+                    ColorMemoryResultUIController
+                >();
+        }
+
+
+        if (instructionPanel == null)
+        {
+            if (
+                instructionText != null &&
+                instructionText.transform.parent != null
+            )
+            {
+                instructionPanel =
+                    instructionText
+                        .transform
+                        .parent
+                        .gameObject;
+            }
+            else if (
+                stepText != null &&
+                stepText.transform.parent != null
+            )
+            {
+                instructionPanel =
+                    stepText
+                        .transform
+                        .parent
+                        .gameObject;
+            }
+        }
     }
 
 
@@ -1145,7 +1732,7 @@ public class ColorTutorialFlowController : MonoBehaviour
 
 
         if (
-            enableButton5ForceSkip &&
+            (enableButton5ForceSkip || enableButton5StepBack) &&
             sensorRead == null
         )
         {
@@ -2317,7 +2904,11 @@ public class ColorTutorialFlowController : MonoBehaviour
         }
 
 
-        ChangeToMainColorScene();
+        ChangeToMainColorScene(
+            ColorMemorySessionFlow
+                .MainColorEntryMode
+                .PracticeThenMain
+        );
     }
 
 
@@ -2386,11 +2977,55 @@ public class ColorTutorialFlowController : MonoBehaviour
     }
 
 
+    private void ApplyInstructionPanelVisibility()
+    {
+        if (instructionPanel != null)
+        {
+            instructionPanel.SetActive(
+                !hideInstructionPanel
+            );
+        }
+
+
+        if (hideInstructionPanel)
+        {
+            if (stepText != null)
+            {
+                stepText.text =
+                    string.Empty;
+            }
+
+
+            if (instructionText != null)
+            {
+                instructionText.text =
+                    string.Empty;
+            }
+        }
+    }
+
+
     private void SetTutorialText(
         string step,
         string instruction
     )
     {
+        if (hideInstructionPanel)
+        {
+            if (
+                instructionPanel != null &&
+                instructionPanel.activeSelf
+            )
+            {
+                instructionPanel.SetActive(
+                    false
+                );
+            }
+
+            return;
+        }
+
+
         if (stepText != null)
         {
             stepText.text =
@@ -2587,6 +3222,13 @@ public class ColorTutorialFlowController : MonoBehaviour
             Mathf.Max(
                 0.0f,
                 detectionResultDisplayDuration
+            );
+
+
+        button5LongPressDuration =
+            Mathf.Max(
+                0.1f,
+                button5LongPressDuration
             );
     }
 }

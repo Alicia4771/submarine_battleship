@@ -191,6 +191,9 @@ public class StartSceneManager : MonoBehaviour
             1.0f;
 
 
+        ColorMemorySessionFlow.Reset();
+
+
         SceneManager.LoadScene(
             tutorialChooseSceneName
         );

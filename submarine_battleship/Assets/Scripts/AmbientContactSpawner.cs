@@ -380,6 +380,10 @@ public class AmbientContactSpawner : MonoBehaviour
             new List<GameObject>();
 
 
+    private bool autoSpawnCancelled =
+        false;
+
+
     // ============================================================
     // Start
     // ============================================================
@@ -389,7 +393,7 @@ public class AmbientContactSpawner : MonoBehaviour
         ResolveSpawnOrigin();
 
 
-        if (!spawnOnStart)
+        if (!spawnOnStart || autoSpawnCancelled)
         {
             yield break;
         }
@@ -399,7 +403,20 @@ public class AmbientContactSpawner : MonoBehaviour
         yield return null;
 
 
+        if (autoSpawnCancelled)
+        {
+            yield break;
+        }
+
+
         SpawnInitialContacts();
+    }
+
+
+    public void CancelAutoSpawnOnStart()
+    {
+        autoSpawnCancelled =
+            true;
     }
 
 

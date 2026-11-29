@@ -43,6 +43,12 @@ public class GameTimerUIController : MonoBehaviour
 
 
     [SerializeField, Tooltip(
+        "1分半の実戦練習フェーズ中に時間の前に表示する文字")]
+    private string practicePrefix =
+        "練習 ";
+
+
+    [SerializeField, Tooltip(
         "ONなら01:30形式、OFFなら90形式で表示する")]
     private bool useMinutesAndSeconds =
         true;
@@ -178,10 +184,28 @@ public class GameTimerUIController : MonoBehaviour
         }
 
 
+        string activePrefix =
+            prefix;
+
+
+        if (
+            colorMemoryGameManager != null &&
+            colorMemoryGameManager
+                .GetCurrentPhase() ==
+                ColorMemoryGameManager
+                    .SessionPhase
+                    .Practice
+        )
+        {
+            activePrefix =
+                practicePrefix;
+        }
+
+
         if (isUnlimited)
         {
             timerText.text =
-                prefix +
+                activePrefix +
                 unlimitedText;
 
             return;
@@ -189,7 +213,7 @@ public class GameTimerUIController : MonoBehaviour
 
 
         timerText.text =
-            prefix +
+            activePrefix +
             FormatTime(
                 remainingTime
             );
@@ -245,6 +269,13 @@ public class GameTimerUIController : MonoBehaviour
         if (prefix == null)
         {
             prefix =
+                string.Empty;
+        }
+
+
+        if (practicePrefix == null)
+        {
+            practicePrefix =
                 string.Empty;
         }
 
