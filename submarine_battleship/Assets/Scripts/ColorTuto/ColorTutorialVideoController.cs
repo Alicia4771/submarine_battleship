@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Video;
 
@@ -16,7 +17,8 @@ public class ColorTutorialVideoController : MonoBehaviour
         LowerPeriscope = 3,
         RotateLeft = 4,
         InputSignal = 5,
-        ResetSignal = 6
+        ResetSignal = 6,
+        RiskExplanation = 7
     }
 
 
@@ -70,6 +72,38 @@ public class ColorTutorialVideoController : MonoBehaviour
     [SerializeField, Tooltip(
         "白いボタンを押して入力信号をリセットする動画")]
     private VideoClip resetSignalVideo;
+
+
+    // ============================================================
+    // Risk Explanation Video (後半：危険度の説明以降の動画)
+    // ============================================================
+
+    [Header("Risk Explanation Video (後半：危険度の説明以降)")]
+
+    [SerializeField, Tooltip(
+        "チュートリアル後半（危険度の説明以降）に再生する動画。" +
+        "別の先輩が作成した動画をここに設定すると、リセットヒント後に自動再生される。" +
+        "未設定（None）の場合は従来の危険度デモが実行される")]
+    private VideoClip riskExplanationVideo;
+
+
+    [SerializeField, Tooltip(
+        "後半動画をカメラ全面へ表示する（16:9等の横長動画でも比率を保って表示）。" +
+        "OFFにすると右下の通常チュートリアル動画パネルに表示する")]
+    private bool playRiskExplanationFullscreen =
+        true;
+
+
+    [SerializeField, Tooltip(
+        "後半動画をループ再生する（通常は1回再生して次へ進むためOFF推奨）")]
+    private bool loopRiskExplanationVideo =
+        false;
+
+
+    [SerializeField, Tooltip(
+        "後半動画に音声がある場合に音声を再生する")]
+    private bool playAudioForRiskExplanationVideo =
+        true;
 
 
     // ============================================================
@@ -133,6 +167,27 @@ public class ColorTutorialVideoController : MonoBehaviour
         TutorialVideoType.None;
 
 
+    private Action currentVideoCompletedCallback;
+
+
+    private VideoRenderMode defaultRenderMode =
+        VideoRenderMode.RenderTexture;
+
+
+    private RenderTexture defaultTargetTexture;
+
+
+    private Camera defaultTargetCamera;
+
+
+    private VideoAspectRatio defaultAspectRatio =
+        VideoAspectRatio.FitInside;
+
+
+    private bool defaultVideoSettingsCaptured =
+        false;
+
+
     // ============================================================
     // Awake
     // ============================================================
@@ -141,7 +196,103 @@ public class ColorTutorialVideoController : MonoBehaviour
     {
         ResolveReferences();
 
+        CaptureDefaultVideoPlayerSettings();
+
         ConfigureVideoPlayer();
+    }
+
+
+    private void OnDestroy()
+    {
+        UnsubscribeLoopPointReached();
+    }
+
+
+    private void CaptureDefaultVideoPlayerSettings()
+    {
+        if (
+            defaultVideoSettingsCaptured ||
+            videoPlayer == null
+        )
+        {
+            return;
+        }
+
+
+        defaultRenderMode =
+            videoPlayer.renderMode;
+
+        defaultTargetTexture =
+            videoPlayer.targetTexture;
+
+        defaultTargetCamera =
+            videoPlayer.targetCamera;
+
+        defaultAspectRatio =
+            videoPlayer.aspectRatio;
+
+        defaultVideoSettingsCaptured =
+            true;
+    }
+
+
+    private void RestoreDefaultVideoPlayerSettings()
+    {
+        if (
+            !defaultVideoSettingsCaptured ||
+            videoPlayer == null
+        )
+        {
+            return;
+        }
+
+
+        videoPlayer.renderMode =
+            defaultRenderMode;
+
+        videoPlayer.targetTexture =
+            defaultTargetTexture;
+
+        videoPlayer.targetCamera =
+            defaultTargetCamera;
+
+        videoPlayer.aspectRatio =
+            defaultAspectRatio;
+    }
+
+
+    private void UnsubscribeLoopPointReached()
+    {
+        if (videoPlayer == null)
+        {
+            return;
+        }
+
+
+        videoPlayer.loopPointReached -=
+            HandleVideoLoopPointReached;
+    }
+
+
+    private void HandleVideoLoopPointReached(
+        VideoPlayer source
+    )
+    {
+        if (currentVideoCompletedCallback == null)
+        {
+            return;
+        }
+
+
+        Action callback =
+            currentVideoCompletedCallback;
+
+        currentVideoCompletedCallback =
+            null;
+
+        UnsubscribeLoopPointReached();
+
+        callback.Invoke();
     }
 
 
@@ -244,6 +395,8 @@ public class ColorTutorialVideoController : MonoBehaviour
         {
             ResolveReferences();
 
+            CaptureDefaultVideoPlayerSettings();
+
             ConfigureVideoPlayer();
         }
 
@@ -254,11 +407,56 @@ public class ColorTutorialVideoController : MonoBehaviour
         }
 
 
-        if (tutorialVideoPanel != null)
+        UnsubscribeLoopPointReached();
+
+        currentVideoCompletedCallback =
+            null;
+
+
+        bool isRiskVideo =
+            videoType ==
+            TutorialVideoType.RiskExplanation;
+
+
+        bool useFullscreen =
+            isRiskVideo &&
+            playRiskExplanationFullscreen &&
+            Camera.main != null;
+
+
+        if (useFullscreen)
         {
-            tutorialVideoPanel.SetActive(
-                true
-            );
+            if (tutorialVideoPanel != null)
+            {
+                tutorialVideoPanel.SetActive(
+                    false
+                );
+            }
+
+
+            videoPlayer.renderMode =
+                VideoRenderMode.CameraNearPlane;
+
+            videoPlayer.targetCamera =
+                Camera.main;
+
+            videoPlayer.targetCameraAlpha =
+                1.0f;
+
+            videoPlayer.aspectRatio =
+                VideoAspectRatio.FitInside;
+        }
+        else
+        {
+            RestoreDefaultVideoPlayerSettings();
+
+
+            if (tutorialVideoPanel != null)
+            {
+                tutorialVideoPanel.SetActive(
+                    true
+                );
+            }
         }
 
 
@@ -277,11 +475,15 @@ public class ColorTutorialVideoController : MonoBehaviour
 
 
         videoPlayer.isLooping =
-            loopVideo;
+            isRiskVideo
+                ? loopRiskExplanationVideo
+                : loopVideo;
 
 
         videoPlayer.audioOutputMode =
-            VideoAudioOutputMode.None;
+            isRiskVideo && playAudioForRiskExplanationVideo
+                ? VideoAudioOutputMode.Direct
+                : VideoAudioOutputMode.None;
 
 
         if (
@@ -371,16 +573,77 @@ public class ColorTutorialVideoController : MonoBehaviour
     }
 
 
+    public bool HasRiskExplanationVideo()
+    {
+        return
+            riskExplanationVideo != null;
+    }
+
+
+    public double GetRiskExplanationVideoLength()
+    {
+        return
+            riskExplanationVideo != null
+                ? riskExplanationVideo.length
+                : 0.0;
+    }
+
+
+    public bool PlayRiskExplanationVideo(
+        Action onCompleted = null
+    )
+    {
+        if (riskExplanationVideo == null)
+        {
+            return false;
+        }
+
+
+        PlayVideo(
+            TutorialVideoType.RiskExplanation
+        );
+
+
+        if (
+            videoPlayer != null &&
+            onCompleted != null &&
+            !loopRiskExplanationVideo
+        )
+        {
+            currentVideoCompletedCallback =
+                onCompleted;
+
+            videoPlayer.loopPointReached -=
+                HandleVideoLoopPointReached;
+
+            videoPlayer.loopPointReached +=
+                HandleVideoLoopPointReached;
+        }
+
+
+        return true;
+    }
+
+
     // ============================================================
     // Hide
     // ============================================================
 
     public void HideVideo()
     {
+        UnsubscribeLoopPointReached();
+
+        currentVideoCompletedCallback =
+            null;
+
+
         if (videoPlayer != null)
         {
             videoPlayer.Stop();
         }
+
+
+        RestoreDefaultVideoPlayerSettings();
 
 
         if (tutorialVideoPanel != null)
@@ -467,6 +730,12 @@ public class ColorTutorialVideoController : MonoBehaviour
 
                 return
                     resetSignalVideo;
+
+
+            case TutorialVideoType.RiskExplanation:
+
+                return
+                    riskExplanationVideo;
 
 
             default:

@@ -94,15 +94,15 @@ public class ColorMemoryGameManager : MonoBehaviour
     [Header("Practice & Start Countdown")]
 
     [SerializeField, Tooltip(
-        "ONなら、本番前に1分半（90秒）の実戦練習フェーズを行う")]
+        "ONなら、本番前に1分（60秒）の実戦練習フェーズを行う")]
     private bool enablePracticePhase =
         true;
 
 
     [SerializeField, Min(0.0f), Tooltip(
-        "実戦練習フェーズの制限時間（秒）。標準は90秒（1分半）")]
+        "実戦練習フェーズの制限時間（秒）。標準は60秒（1分間）")]
     private float practiceTimeLimit =
-        90.0f;
+        60.0f;
 
 
     [SerializeField, Tooltip(
@@ -154,7 +154,7 @@ public class ColorMemoryGameManager : MonoBehaviour
     [Header("Button5 Long Press Skip (Practice)")]
 
     [SerializeField, Tooltip(
-        "ONなら、1分半の実戦練習中に緑ボタン（Button5）を長押しすることで" +
+        "ONなら、1分間の実戦練習中に緑ボタン（Button5）を長押しすることで" +
         "本番スタート待機（黒ボタン→3,2,1前）へ移動できる")]
     private bool enableButton5LongPressSkipInPractice =
         true;
@@ -667,7 +667,7 @@ public class ColorMemoryGameManager : MonoBehaviour
         if (debugLog)
         {
             Debug.Log(
-                "1分半の実戦練習フェーズを開始しました（" +
+                "1分間の実戦練習フェーズを開始しました（" +
                 practiceTimeLimit +
                 "秒）。"
             );
@@ -2215,7 +2215,7 @@ public class ColorMemoryGameManager : MonoBehaviour
             if (debugLog)
             {
                 Debug.Log(
-                    "1分半の実戦練習が終了しました。本番スタート待機へ移行します。"
+                    "1分間の実戦練習が終了しました。本番スタート待機へ移行します。"
                 );
             }
 

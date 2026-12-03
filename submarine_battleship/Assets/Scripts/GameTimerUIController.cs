@@ -43,7 +43,7 @@ public class GameTimerUIController : MonoBehaviour
 
 
     [SerializeField, Tooltip(
-        "1分半の実戦練習フェーズ中に時間の前に表示する文字")]
+        "1分間の実戦練習フェーズ中に時間の前に表示する文字")]
     private string practicePrefix =
         "練習 ";
 

@@ -27,7 +27,8 @@ public class ColorTutorialFlowController : MonoBehaviour
         WaitForDangerPeriscopeExposure = 10,
         WaitForDangerDetection = 11,
         ShowingDetectionResult = 12,
-        Completed = 13
+        Completed = 13,
+        PlayingRiskExplanationVideo = 14
     }
 
 
@@ -81,7 +82,7 @@ public class ColorTutorialFlowController : MonoBehaviour
     [SerializeField, Tooltip(
         "ONの場合、左上の日本語説明パネルを非表示にする")]
     private bool hideInstructionPanel =
-        true;
+        false;
 
 
     [SerializeField]
@@ -264,6 +265,107 @@ public class ColorTutorialFlowController : MonoBehaviour
         "発見結果表示後、自動的にMainColorSceneへ移動する")]
     private bool autoLoadMainSceneAfterRiskDemo =
         true;
+
+
+    [Header("Risk Explanation Video (後半動画)")]
+
+    [SerializeField, Tooltip(
+        "ColorTutorialVideoControllerのRisk Explanation Videoが設定されている場合、" +
+        "動画再生後に従来の危険度デモを省略して1分練習へ進む")]
+    private bool skipRiskDemoWhenRiskVideoAssigned =
+        true;
+
+
+    [SerializeField, TextArea(2, 4), Tooltip(
+        "後半（危険度の説明以降）の動画を再生している間に表示する案内文")]
+    private string riskExplanationVideoInstruction =
+        "危険度についての説明を確認してください。";
+
+
+    private void BeginRiskExplanationOrDemo()
+    {
+        if (
+            videoController != null &&
+            videoController.HasRiskExplanationVideo()
+        )
+        {
+            BeginRiskExplanationVideo();
+
+            return;
+        }
+
+
+        BeginRiskDemo();
+    }
+
+
+    private void BeginRiskExplanationVideo()
+    {
+        DisableAllInputs();
+
+
+        currentState =
+            TutorialState.PlayingRiskExplanationVideo;
+
+
+        SetTutorialText(
+            "危険度",
+            riskExplanationVideoInstruction
+        );
+
+
+        bool started =
+            videoController != null &&
+            videoController.PlayRiskExplanationVideo(
+                HandleRiskExplanationVideoCompleted
+            );
+
+
+        if (!started)
+        {
+            BeginRiskDemo();
+
+            return;
+        }
+
+
+        DebugMessage(
+            "後半（危険度の説明以降）の動画再生を開始しました。"
+        );
+    }
+
+
+    private void HandleRiskExplanationVideoCompleted()
+    {
+        if (
+            currentState !=
+            TutorialState.PlayingRiskExplanationVideo
+        )
+        {
+            return;
+        }
+
+
+        if (videoController != null)
+        {
+            videoController.HideVideo();
+        }
+
+
+        if (skipRiskDemoWhenRiskVideoAssigned)
+        {
+            ChangeToMainColorScene(
+                ColorMemorySessionFlow
+                    .MainColorEntryMode
+                    .PracticeThenMain
+            );
+
+            return;
+        }
+
+
+        BeginRiskDemo();
+    }
 
 
     // ============================================================
@@ -917,6 +1019,7 @@ public class ColorTutorialFlowController : MonoBehaviour
             case TutorialState.PlayingSignal:
             case TutorialState.WaitForMissionResult:
             case TutorialState.ShowingResetHint:
+            case TutorialState.PlayingRiskExplanationVideo:
             case TutorialState.WaitForDangerDetection:
             case TutorialState.ShowingDetectionResult:
             case TutorialState.None:
@@ -1188,15 +1291,37 @@ public class ColorTutorialFlowController : MonoBehaviour
                 break;
 
 
-            case TutorialState.WaitForDangerPeriscopeExposure:
-            case TutorialState.WaitForDangerDetection:
-            case TutorialState.ShowingDetectionResult:
+            case TutorialState.PlayingRiskExplanationVideo:
 
                 SetPeriscopeToLoweredIfPossible();
 
                 StartFlowCoroutine(
                     RestartResetHintRoutine()
                 );
+
+                break;
+
+
+            case TutorialState.WaitForDangerPeriscopeExposure:
+            case TutorialState.WaitForDangerDetection:
+            case TutorialState.ShowingDetectionResult:
+
+                SetPeriscopeToLoweredIfPossible();
+
+                if (
+                    videoController != null &&
+                    videoController.HasRiskExplanationVideo() &&
+                    !skipRiskDemoWhenRiskVideoAssigned
+                )
+                {
+                    BeginRiskExplanationVideo();
+                }
+                else
+                {
+                    StartFlowCoroutine(
+                        RestartResetHintRoutine()
+                    );
+                }
 
                 break;
 
@@ -1505,7 +1630,7 @@ public class ColorTutorialFlowController : MonoBehaviour
             null;
 
 
-        BeginRiskDemo();
+        BeginRiskExplanationOrDemo();
     }
 
 
@@ -2723,7 +2848,7 @@ public class ColorTutorialFlowController : MonoBehaviour
             null;
 
 
-        BeginRiskDemo();
+        BeginRiskExplanationOrDemo();
     }
 
 
@@ -3141,6 +3266,7 @@ public class ColorTutorialFlowController : MonoBehaviour
                 return 6;
 
 
+            case TutorialState.PlayingRiskExplanationVideo:
             case TutorialState.WaitForDangerPeriscopeExposure:
             case TutorialState.WaitForDangerDetection:
             case TutorialState.ShowingDetectionResult:
