@@ -1393,7 +1393,7 @@ MonoBehaviour:
   rotateLeftVideo: {fileID: 32900000, guid: 22e8f42736b794433a36faa608f9cacc, type: 3}
   inputSignalVideo: {fileID: 32900000, guid: aa38cfc5cbd0a4101a4cd7086f483f5d, type: 3}
   resetSignalVideo: {fileID: 32900000, guid: 9ee108b70972c4b429e1c4662cc5ca3e, type: 3}
-  riskExplanationVideo: {fileID: 0}
+  riskExplanationVideo: {fileID: 32900000, guid: 5d89635dfe879444f8c8685f922c43d9, type: 3}
   playRiskExplanationFullscreen: 1
   loopRiskExplanationVideo: 0
   playAudioForRiskExplanationVideo: 1

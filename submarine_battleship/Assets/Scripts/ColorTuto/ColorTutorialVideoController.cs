@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.Video;
 
 [DisallowMultipleComponent]
@@ -188,6 +189,15 @@ public class ColorTutorialVideoController : MonoBehaviour
         false;
 
 
+    private UniversalAdditionalCameraData fullscreenCameraData;
+
+
+    private bool fullscreenCameraPostProcessingBeforePlayback;
+
+
+    private bool fullscreenCameraPostProcessingCaptured;
+
+
     // ============================================================
     // Awake
     // ============================================================
@@ -205,6 +215,7 @@ public class ColorTutorialVideoController : MonoBehaviour
     private void OnDestroy()
     {
         UnsubscribeLoopPointReached();
+        RestoreFullscreenCameraPostProcessing();
     }
 
 
@@ -238,6 +249,9 @@ public class ColorTutorialVideoController : MonoBehaviour
 
     private void RestoreDefaultVideoPlayerSettings()
     {
+        RestoreFullscreenCameraPostProcessing();
+
+
         if (
             !defaultVideoSettingsCaptured ||
             videoPlayer == null
@@ -258,6 +272,54 @@ public class ColorTutorialVideoController : MonoBehaviour
 
         videoPlayer.aspectRatio =
             defaultAspectRatio;
+    }
+
+
+    private void DisableFullscreenCameraPostProcessing(Camera targetCamera)
+    {
+        RestoreFullscreenCameraPostProcessing();
+
+
+        if (targetCamera == null)
+        {
+            return;
+        }
+
+
+        fullscreenCameraData =
+            targetCamera.GetComponent<UniversalAdditionalCameraData>();
+
+        if (fullscreenCameraData == null)
+        {
+            return;
+        }
+
+
+        fullscreenCameraPostProcessingBeforePlayback =
+            fullscreenCameraData.renderPostProcessing;
+
+        fullscreenCameraPostProcessingCaptured =
+            true;
+
+        fullscreenCameraData.renderPostProcessing =
+            false;
+    }
+
+
+    private void RestoreFullscreenCameraPostProcessing()
+    {
+        if (
+            fullscreenCameraPostProcessingCaptured &&
+            fullscreenCameraData != null
+        )
+        {
+            fullscreenCameraData.renderPostProcessing =
+                fullscreenCameraPostProcessingBeforePlayback;
+        }
+
+
+        fullscreenCameraData = null;
+        fullscreenCameraPostProcessingCaptured = false;
     }
 
 
@@ -439,6 +501,10 @@ public class ColorTutorialVideoController : MonoBehaviour
 
             videoPlayer.targetCamera =
                 Camera.main;
+
+            DisableFullscreenCameraPostProcessing(
+                videoPlayer.targetCamera
+            );
 
             videoPlayer.targetCameraAlpha =
                 1.0f;

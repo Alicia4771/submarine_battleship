@@ -93,6 +93,11 @@ public class ColorTutorialFlowController : MonoBehaviour
     private TMP_Text instructionText;
 
 
+    // Canvas UI is hidden while the final explanation video is shown fullscreen.
+    private Canvas[] canvasesHiddenForRiskVideo;
+    private bool[] canvasEnabledStatesBeforeRiskVideo;
+
+
     // ============================================================
     // Step 1
     // ============================================================
@@ -323,10 +328,14 @@ public class ColorTutorialFlowController : MonoBehaviour
 
         if (!started)
         {
+            RestoreCanvasesAfterRiskVideo();
             BeginRiskDemo();
 
             return;
         }
+
+
+        HideCanvasesForRiskVideo();
 
 
         DebugMessage(
@@ -352,6 +361,9 @@ public class ColorTutorialFlowController : MonoBehaviour
         }
 
 
+        RestoreCanvasesAfterRiskVideo();
+
+
         if (skipRiskDemoWhenRiskVideoAssigned)
         {
             ChangeToMainColorScene(
@@ -365,6 +377,67 @@ public class ColorTutorialFlowController : MonoBehaviour
 
 
         BeginRiskDemo();
+    }
+
+
+    private void HideCanvasesForRiskVideo()
+    {
+        if (canvasesHiddenForRiskVideo != null)
+        {
+            return;
+        }
+
+
+        canvasesHiddenForRiskVideo =
+            FindObjectsOfType<Canvas>(true);
+
+        canvasEnabledStatesBeforeRiskVideo =
+            new bool[canvasesHiddenForRiskVideo.Length];
+
+        for (int i = 0; i < canvasesHiddenForRiskVideo.Length; i++)
+        {
+            Canvas canvas = canvasesHiddenForRiskVideo[i];
+
+            if (canvas == null)
+            {
+                continue;
+            }
+
+
+            canvasEnabledStatesBeforeRiskVideo[i] =
+                canvas.enabled;
+
+            canvas.enabled =
+                false;
+        }
+    }
+
+
+    private void RestoreCanvasesAfterRiskVideo()
+    {
+        if (
+            canvasesHiddenForRiskVideo == null ||
+            canvasEnabledStatesBeforeRiskVideo == null
+        )
+        {
+            return;
+        }
+
+
+        for (int i = 0; i < canvasesHiddenForRiskVideo.Length; i++)
+        {
+            Canvas canvas = canvasesHiddenForRiskVideo[i];
+
+            if (canvas != null)
+            {
+                canvas.enabled =
+                    canvasEnabledStatesBeforeRiskVideo[i];
+            }
+        }
+
+
+        canvasesHiddenForRiskVideo = null;
+        canvasEnabledStatesBeforeRiskVideo = null;
     }
 
 
