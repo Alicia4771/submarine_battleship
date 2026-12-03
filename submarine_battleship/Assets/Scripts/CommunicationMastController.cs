@@ -224,6 +224,36 @@ public class CommunicationMastController : MonoBehaviour
     }
 
 
+    public void CancelTransmissionAndLowerImmediately()
+    {
+        if (transmissionCoroutine != null)
+        {
+            StopCoroutine(
+                transmissionCoroutine
+            );
+
+            transmissionCoroutine =
+                null;
+        }
+
+
+        completionCallback =
+            null;
+
+
+        if (mastTransform != null)
+        {
+            mastTransform.localPosition =
+                loweredLocalPosition;
+        }
+
+
+        SetState(
+            MastState.Lowered
+        );
+    }
+
+
     // ============================================================
     // 通信処理
     // ============================================================

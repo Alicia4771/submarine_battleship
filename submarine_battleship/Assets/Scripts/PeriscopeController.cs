@@ -152,6 +152,10 @@ public class PeriscopeController : MonoBehaviour
 
     private Vector3 baseLocalEulerAngles;
 
+    private Vector3 initialLocalEulerAngles;
+    private float initialLocalY;
+    private bool initialPoseCaptured = false;
+
     private float targetLocalYaw;
     private float currentLocalYaw;
     private float yawVelocity;
@@ -188,6 +192,31 @@ public class PeriscopeController : MonoBehaviour
         ResolveReferences();
 
         ValidateSettings();
+
+        CaptureInitialPoseIfNeeded();
+    }
+
+
+    private void CaptureInitialPoseIfNeeded()
+    {
+        if (initialPoseCaptured || periscopeTransform == null)
+        {
+            return;
+        }
+
+
+        initialLocalEulerAngles =
+            periscopeTransform.localEulerAngles;
+
+        initialLocalY =
+            Mathf.Clamp(
+                periscopeTransform.localPosition.y,
+                minimumLocalY,
+                maximumLocalY
+            );
+
+        initialPoseCaptured =
+            true;
     }
 
 
@@ -765,6 +794,45 @@ public class PeriscopeController : MonoBehaviour
         return
             DataManager
                 .GetIsPeriscopeFullyLowered();
+    }
+
+
+    public float GetMinimumLocalY()
+    {
+        return minimumLocalY;
+    }
+
+
+    public float GetMaximumLocalY()
+    {
+        return maximumLocalY;
+    }
+
+
+    public float GetInitialLocalY()
+    {
+        CaptureInitialPoseIfNeeded();
+
+        return initialLocalY;
+    }
+
+
+    public void ResetYawToInitial()
+    {
+        if (periscopeTransform == null)
+        {
+            return;
+        }
+
+
+        CaptureInitialPoseIfNeeded();
+
+        periscopeTransform.localEulerAngles =
+            initialLocalEulerAngles;
+
+        RecenterYaw();
+
+        UpdateDataManager();
     }
 
 

@@ -1387,12 +1387,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ColorTutorialVideoController
   videoPlayer: {fileID: 122763796}
   tutorialVideoPanel: {fileID: 318816027}
-  sonarVideo: {fileID: 32900000, guid: 84d668a5643134aefa0b9b060d4589fc, type: 3}
-  raisePeriscopeVideo: {fileID: 32900000, guid: 893c12a4c120d452b9e98cf1882269ae, type: 3}
-  lowerPeriscopeVideo: {fileID: 32900000, guid: 0bcd287db087940088d22e9c8ab072c5, type: 3}
+  sonarVideo: {fileID: 32900000, guid: 032b73f48916e489c94104619adfb8b4, type: 3}
+  raisePeriscopeVideo: {fileID: 32900000, guid: 4edf6058ffa0d4729a52c31a3c619092, type: 3}
+  lowerPeriscopeVideo: {fileID: 32900000, guid: ea9d158b31d8a448eb9be15fcbaee826, type: 3}
   rotateLeftVideo: {fileID: 32900000, guid: 22e8f42736b794433a36faa608f9cacc, type: 3}
-  inputSignalVideo: {fileID: 32900000, guid: 569e08a45fb52439fb617a26e9b7b8f9, type: 3}
-  resetSignalVideo: {fileID: 32900000, guid: 0a8a97fa6747446e8ab2429cb6bc370a, type: 3}
+  inputSignalVideo: {fileID: 32900000, guid: aa38cfc5cbd0a4101a4cd7086f483f5d, type: 3}
+  resetSignalVideo: {fileID: 32900000, guid: 9ee108b70972c4b429e1c4662cc5ca3e, type: 3}
+  riskExplanationVideo: {fileID: 32900000, guid: 5d89635dfe879444f8c8685f922c43d9, type: 3}
+  playRiskExplanationFullscreen: 1
+  loopRiskExplanationVideo: 0
+  playAudioForRiskExplanationVideo: 1
   loopVideo: 1
   restartFromBeginning: 1
   hidePanelOnStart: 1
@@ -1436,6 +1440,8 @@ MonoBehaviour:
   exposureRiskManager: {fileID: 0}
   periscopeCamera: {fileID: 330585545}
   sonarPanel: {fileID: 1529080648}
+  instructionPanel: {fileID: 0}
+  hideInstructionPanel: 0
   stepText: {fileID: 793657738}
   instructionText: {fileID: 1429479243}
   sonarInstruction: "\u9ED2\u3044\u30DC\u30BF\u30F3\u3092\u62BC\u3057\u3066\n\u30BD\u30CA\u30FC\u3092\u8868\u793A\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
@@ -1452,7 +1458,7 @@ MonoBehaviour:
   inputInstruction: "\u899A\u3048\u305F\u8272\u3092\n\u9806\u756A\u306B\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
   retryInputInstruction: "\u5165\u529B\u304C\u9055\u3044\u307E\u3057\u305F\u3002\n\u3082\u3046\u4E00\u5EA6\u3001\u540C\u3058\u9806\u756A\u3067\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
   retryDelay: 1.5
-  resetHintInstruction: "\u30D2\u30F3\u30C8\n\u5165\u529B\u3092\u9593\u9055\u3048\u305F\u5834\u5408\u306F\u3001\n\u767D\u3044\u30DC\u30BF\u30F3\u3092\u62BC\u3059\u3068\u5165\u529B\u3092\u30EA\u30BB\u30C3\u30C8\u3067\u304D\u307E\u3059\u3002"
+  resetHintInstruction: "\u30D2\u30F3\u30C8\n\u5165\u529B\u30DF\u30B9\u306F\u3001\u767D\u3044\u30DC\u30BF\u30F3\u3067\u30EA\u30BB\u30C3\u30C8\u3067\u304D\u307E\u3059\u3002"
   resultDisplayWait: 1.5
   resetHintDuration: 3.5
   riskDemoInitialRisk: 85
@@ -1460,8 +1466,12 @@ MonoBehaviour:
   riskIncreasingInstruction: "\u5371\u967A\u5EA6\u304C\u4E0A\u6607\u3057\u3066\u3044\u307E\u3059\u3002\n100\u306B\u306A\u308B\u3068\u6575\u306B\u767A\u898B\u3055\u308C\u3001\u30B9\u30B3\u30A2\u304C\u6E1B\u70B9\u3055\u308C\u307E\u3059\u3002"
   detectionResultDisplayDuration: 3
   showRaiseVideoDuringRiskDemo: 1
-  autoLoadMainSceneAfterRiskDemo: 0
+  autoLoadMainSceneAfterRiskDemo: 1
+  skipRiskDemoWhenRiskVideoAssigned: 1
+  riskExplanationVideoInstruction: "\u5371\u967A\u5EA6\u306B\u3064\u3044\u3066\u306E\u8AAC\u660E\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
   enableButton5ForceSkip: 1
+  enableButton5StepBack: 1
+  button5LongPressDuration: 3
   requireButton5ReleaseBeforeSkip: 1
   completeInstruction: "\u30C1\u30E5\u30FC\u30C8\u30EA\u30A2\u30EB\u5B8C\u4E86\uFF01\n\u9ED2\u3044\u30DC\u30BF\u30F3\u3092\u62BC\u3057\u3066\u30B2\u30FC\u30E0\u3092\u958B\u59CB\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
   mainColorSceneName: MainColorScene
@@ -7136,17 +7146,17 @@ RectTransform:
   m_GameObject: {fileID: 318816027}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.6, y: 0.6, z: 1}
+  m_LocalScale: {x: 0.58, y: 0.58, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 528932482}
   m_Father: {fileID: 1619036357}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 740, y: -220}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -240, y: -480}
   m_SizeDelta: {x: 540, y: 960}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_Pivot: {x: 1, y: 1}
 --- !u!114 &318816029
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10722,8 +10732,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 100}
-  m_SizeDelta: {x: 700, y: 50}
+  m_AnchoredPosition: {x: 0, y: 92}
+  m_SizeDelta: {x: 660, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &793657738
 MonoBehaviour:
@@ -10796,7 +10806,7 @@ MonoBehaviour:
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
   m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
+  m_enableExtraPadding: 1
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
@@ -1223767,10 +1223777,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 2122205032}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 1}
-  m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 750, y: -270}
-  m_SizeDelta: {x: 400, y: 100}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -483, y: -328}
+  m_SizeDelta: {x: 470, y: 86}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &839692936
 MonoBehaviour:
@@ -1223819,15 +1223829,15 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 48
-  m_fontSizeBase: 48
+  m_fontSize: 58
+  m_fontSizeBase: 58
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 1
-  m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -1223843,7 +1223853,7 @@ MonoBehaviour:
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
   m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
+  m_enableExtraPadding: 1
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
@@ -1223888,6 +1223898,7 @@ MonoBehaviour:
   gameManager: {fileID: 0}
   colorMemoryGameManager: {fileID: 0}
   prefix: "\u6B8B\u308A\u6642\u9593 "
+  practicePrefix: "\u7DF4\u7FD2 "
   useMinutesAndSeconds: 1
   unlimitedText: "\u221E"
   debugLog: 0
@@ -1232265,8 +1232276,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -50}
-  m_SizeDelta: {x: 760, y: 200}
+  m_AnchoredPosition: {x: 0, y: -35}
+  m_SizeDelta: {x: 680, y: 180}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1429479243
 MonoBehaviour:
@@ -1232339,7 +1232350,7 @@ MonoBehaviour:
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
   m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
+  m_enableExtraPadding: 1
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
@@ -1234175,7 +1234186,7 @@ RectTransform:
   m_GameObject: {fileID: 1634323275}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.35, y: 1.35, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 724977961}
@@ -1234186,7 +1234197,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -30, y: -50}
+  m_AnchoredPosition: {x: -240, y: -65}
   m_SizeDelta: {x: 360, y: 150}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &1634323277
@@ -1236783,11 +1236794,11 @@ RectTransform:
   - {fileID: 1429479242}
   m_Father: {fileID: 1619036357}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -520, y: 340}
-  m_SizeDelta: {x: 850, y: 300}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 240, y: -65}
+  m_SizeDelta: {x: 740, y: 270}
+  m_Pivot: {x: 0, y: 1}
 --- !u!114 &2072119196
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1237418,9 +1237429,9 @@ RectTransform:
   - {fileID: 1495649503}
   - {fileID: 2024840784}
   - {fileID: 2147308748}
+  - {fileID: 2126632398}
   - {fileID: 839692935}
   - {fileID: 2133912022}
-  - {fileID: 2126632398}
   - {fileID: 1619036357}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -1237477,11 +1237488,11 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 2122205032}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 740, y: 240}
-  m_SizeDelta: {x: 420, y: 180}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -240, y: -280}
+  m_SizeDelta: {x: 486, y: 185}
+  m_Pivot: {x: 1, y: 1}
 --- !u!114 &2126632399
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1237553,10 +1237564,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 2122205032}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 750, y: 200}
-  m_SizeDelta: {x: 400, y: 100}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -483, y: -418}
+  m_SizeDelta: {x: 470, y: 74}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2133912023
 MonoBehaviour:
@@ -1237605,15 +1237616,15 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 48
-  m_fontSizeBase: 48
+  m_fontSize: 46
+  m_fontSizeBase: 46
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 1
-  m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -1237629,7 +1237640,7 @@ MonoBehaviour:
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
   m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
+  m_enableExtraPadding: 1
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1

@@ -962,6 +962,16 @@ public class ColorMemoryMissionManager : MonoBehaviour
         }
 
 
+        if (
+            communicationMastController !=
+            null
+        )
+        {
+            communicationMastController
+                .CancelTransmissionAndLowerImmediately();
+        }
+
+
         activeEnemy =
             null;
 

@@ -381,6 +381,14 @@ public class ScoreManager : MonoBehaviour
     }
 
 
+    public void ResetTimeScoreAccumulator()
+    {
+        intervalTimer = 0.0f;
+        pendingScore = 0.0f;
+        currentScorePerSecond = 0.0f;
+    }
+
+
     // ============================================================
     // Inspector
     // ============================================================
