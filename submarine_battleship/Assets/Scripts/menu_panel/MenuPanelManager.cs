@@ -180,6 +180,22 @@ public class MenuPanelManager : MonoBehaviour
     }
 
 
+    // StartScene does not have a MenuPanelManager component, but uses the
+    // same administrator menu and time-scale settings as gameplay scenes.
+    public static void SetAdministratorMenuOpenForStartScene(bool isOpen)
+    {
+        isAdministratorMenuOpenStatic = isOpen;
+        if (isOpen)
+        {
+            Time.timeScale = MinimumGameTimeScale;
+        }
+        else
+        {
+            Time.timeScale = gameTimeScale;
+        }
+    }
+
+
     // ============================================================
     // Sonar設定互換API
     // ============================================================

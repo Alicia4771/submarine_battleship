@@ -4,216 +4,125 @@ using UnityEngine.SceneManagement;
 
 public class StartSceneManager : MonoBehaviour
 {
-    // ============================================================
-    // Sensor
-    // ============================================================
-
     [Header("Sensor")]
-
-    [SerializeField, Tooltip(
-        "センサ値を受信するSensorRead")]
+    [SerializeField, Tooltip("センサ値を受信するSensorRead")]
     private SensorRead sensorRead;
 
-
-    // ============================================================
-    // Scene
-    // ============================================================
-
     [Header("Scene")]
+    [SerializeField, Tooltip("チュートリアル選択シーン名")]
+    private string tutorialChooseSceneName = "Tuto_choose";
 
-    [SerializeField, Tooltip(
-        "チュートリアル選択シーン名")]
-    private string tutorialChooseSceneName =
-        "Tuto_choose";
-
-
-    // ============================================================
-    // Internal
-    // ============================================================
-
-    // 前フレームのボタン1
-    private int previousButton1 =
-        0;
-
-
-    // シーン遷移の多重実行防止
-    private bool isChangingScene =
-        false;
-
-
-    // ============================================================
-    // Start
-    // ============================================================
+    private int previousButton1;
+    private bool isChangingScene;
+    private GameObject administratorMenuInstance;
 
     private void Start()
     {
-        Time.timeScale =
-            1.0f;
-
-
-        // ========================================================
-        // SensorRead自動取得
-        // ========================================================
+        Time.timeScale = 1f;
+        MenuPanelManager.SetAdministratorMenuOpenForStartScene(false);
+        InitializeAdministratorMenu();
 
         if (sensorRead == null)
-        {
-            sensorRead =
-                FindFirstObjectByType<
-                    SensorRead
-                >();
-        }
-
+            sensorRead = FindFirstObjectByType<SensorRead>();
 
         if (sensorRead != null)
-        {
-            previousButton1 =
-                sensorRead.GetButton1();
-        }
+            previousButton1 = sensorRead.GetButton1();
         else
-        {
-            Debug.LogWarning(
-                "StartSceneManager: " +
-                "SensorReadが見つかりません。"
-            );
-        }
+            Debug.LogWarning("StartSceneManager: SensorReadが見つかりません。");
     }
-
-
-    // ============================================================
-    // Update
-    // ============================================================
 
     private void Update()
     {
         if (isChangingScene)
+            return;
+
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
+            ToggleAdministratorMenu();
             return;
         }
 
+        if (administratorMenuInstance != null && administratorMenuInstance.activeSelf)
+            return;
 
         CheckButton1();
-
         CheckKeyboardAndGamepad();
     }
 
+    private void InitializeAdministratorMenu()
+    {
+        Canvas canvas = FindFirstObjectByType<Canvas>();
+        GameObject prefab = Resources.Load<GameObject>("AdministratorMenu");
+        if (canvas == null || prefab == null)
+        {
+            Debug.LogWarning("StartSceneManager: 管理者メニューまたはCanvasが見つかりません。");
+            return;
+        }
 
-    // ============================================================
-    // 黒いボタン
-    // ============================================================
+        administratorMenuInstance = Instantiate(prefab, canvas.transform, false);
+        administratorMenuInstance.SetActive(false);
+    }
+
+    private void ToggleAdministratorMenu()
+    {
+        if (administratorMenuInstance == null)
+            return;
+
+        bool shouldOpen = !administratorMenuInstance.activeSelf;
+        if (!shouldOpen)
+        {
+            AdministratorMenuManager manager =
+                administratorMenuInstance.GetComponent<AdministratorMenuManager>();
+            if (manager != null)
+                manager.CloseMenu();
+        }
+
+        administratorMenuInstance.SetActive(shouldOpen);
+        if (shouldOpen)
+            administratorMenuInstance.transform.SetAsLastSibling();
+
+        MenuPanelManager.SetAdministratorMenuOpenForStartScene(shouldOpen);
+    }
 
     private void CheckButton1()
     {
         if (sensorRead == null)
-        {
             return;
-        }
 
-
-        int currentButton1 =
-            sensorRead.GetButton1();
-
-
-        // ========================================================
-        // 0 → 1になった瞬間のみ反応
-        // ========================================================
-
-        if (
-            currentButton1 == 1 &&
-            previousButton1 != 1
-        )
-        {
+        int currentButton1 = sensorRead.GetButton1();
+        if (currentButton1 == 1 && previousButton1 != 1)
             ChangeToTutorialChooseScene();
-        }
 
-
-        previousButton1 =
-            currentButton1;
+        previousButton1 = currentButton1;
     }
-
-
-    // ============================================================
-    // Keyboard / Gamepad
-    // ============================================================
 
     private void CheckKeyboardAndGamepad()
     {
-        bool enterPressed =
-            Keyboard.current != null &&
-            (
-                Keyboard.current
-                    .enterKey
-                    .wasPressedThisFrame
-                ||
-                Keyboard.current
-                    .numpadEnterKey
-                    .wasPressedThisFrame
-            );
+        bool enterPressed = Keyboard.current != null &&
+            (Keyboard.current.enterKey.wasPressedThisFrame ||
+             Keyboard.current.numpadEnterKey.wasPressedThisFrame);
+        Gamepad gamepad = Gamepad.current;
+        bool gamepadPressed = gamepad != null && gamepad.buttonEast.wasPressedThisFrame;
 
-
-        Gamepad gamepad =
-            Gamepad.current;
-
-
-        bool gamepadPressed =
-            gamepad != null &&
-            gamepad
-                .buttonEast
-                .wasPressedThisFrame;
-
-
-        if (
-            enterPressed ||
-            gamepadPressed
-        )
-        {
+        if (enterPressed || gamepadPressed)
             ChangeToTutorialChooseScene();
-        }
     }
-
-
-    // ============================================================
-    // Tutorial Choose Scene
-    // ============================================================
 
     private void ChangeToTutorialChooseScene()
     {
         if (isChangingScene)
-        {
             return;
-        }
 
-
-        isChangingScene =
-            true;
-
-
-        Time.timeScale =
-            1.0f;
-
-
+        isChangingScene = true;
+        MenuPanelManager.SetAdministratorMenuOpenForStartScene(false);
+        Time.timeScale = 1f;
         ColorMemorySessionFlow.Reset();
-
-
-        SceneManager.LoadScene(
-            tutorialChooseSceneName
-        );
+        SceneManager.LoadScene(tutorialChooseSceneName);
     }
-
-
-    // ============================================================
-    // Inspector
-    // ============================================================
 
     private void OnValidate()
     {
-        if (
-            string.IsNullOrWhiteSpace(
-                tutorialChooseSceneName
-            )
-        )
-        {
-            tutorialChooseSceneName =
-                "Tuto_choose";
-        }
+        if (string.IsNullOrWhiteSpace(tutorialChooseSceneName))
+            tutorialChooseSceneName = "Tuto_choose";
     }
 }

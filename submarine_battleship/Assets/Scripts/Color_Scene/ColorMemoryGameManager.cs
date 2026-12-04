@@ -395,6 +395,15 @@ public class ColorMemoryGameManager : MonoBehaviour
                     .ReadyToStartMain
         )
         {
+            AdministratorMenuManager administratorMenu =
+                FindFirstObjectByType<AdministratorMenuManager>();
+
+            if (administratorMenu != null)
+            {
+                administratorMenu.CloseMenu();
+            }
+
+
             if (ambientContactSpawner != null)
             {
                 ambientContactSpawner

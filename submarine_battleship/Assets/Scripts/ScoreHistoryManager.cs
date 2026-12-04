@@ -17,6 +17,10 @@ public static class ScoreHistoryManager
         100;
 
 
+    private const int DefaultRankingEntries =
+        5;
+
+
     // ============================================================
     // Data Classes
     // ============================================================
@@ -216,22 +220,31 @@ public static class ScoreHistoryManager
 
     public static bool ClearHistory()
     {
-        string savePath =
-            GetSaveFilePath();
-
-
         try
         {
-            if (
-                File.Exists(
-                    savePath
-                )
+            ScoreHistoryData historyData =
+                new ScoreHistoryData();
+
+
+            for (
+                int index = 0;
+                index < DefaultRankingEntries;
+                index++
             )
             {
-                File.Delete(
-                    savePath
+                historyData.records.Add(
+                    new ScoreRecord(
+                        0,
+                        string.Empty,
+                        string.Empty
+                    )
                 );
             }
+
+
+            WriteHistoryData(
+                historyData
+            );
 
 
             return true;

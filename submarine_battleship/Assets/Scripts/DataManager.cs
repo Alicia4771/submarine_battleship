@@ -605,8 +605,10 @@ public static class DataManager
         int additionalScore
     )
     {
-        score +=
-            additionalScore;
+        score = Mathf.Max(
+            0,
+            score + additionalScore
+        );
 
 
         return true;
@@ -618,7 +620,10 @@ public static class DataManager
     )
     {
         score =
-            newScore;
+            Mathf.Max(
+                0,
+                newScore
+            );
 
 
         return true;
